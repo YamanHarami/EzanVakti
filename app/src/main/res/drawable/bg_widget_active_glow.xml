@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Glow Effect (Back layer) -->
+    <item>
+        <shape android:shape="rectangle">
+            <corners android:radius="14dp" />
+            <solid android:color="#334CAF50" />
+        </shape>
+    </item>
+
+    <!-- Content layer -->
+    <item 
+        android:top="1dp"
+        android:bottom="1dp"
+        android:left="1dp"
+        android:right="1dp">
+        <shape android:shape="rectangle">
+            <corners android:radius="14dp" />
+            <gradient
+                android:angle="135"
+                android:endColor="#264CAF50"
+                android:startColor="#4D4CAF50" />
+            <stroke
+                android:width="2dp"
+                android:color="#4CAF50" />
+        </shape>
+    </item>
+</layer-list>

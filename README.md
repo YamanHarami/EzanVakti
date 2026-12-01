@@ -1,0 +1,58 @@
+# Ezan Vakti (Android)
+
+Modern, reklamsız ve çevrimdışı çalışma destekli **Namaz Vakitleri, Sesli Kur'an-ı Kerim, Kıble Pusulası ve İslami Rehber** Android uygulaması. Jetpack Compose ve Material 3 ile geliştirilmiştir; **Türkçe** ve **Almanca (Deutsch)** dil desteğine sahiptir.
+
+---
+
+## Öne Çıkan Özellikler
+
+* **Diyanet Uyumlu Namaz Vakitleri & İmsakiye:** Otomatik GPS konum takibi, haritadan konum seçimi veya ülke/şehir/ilçe listesinden seçim ile aylık namaz vakitleri ve geri sayım sayacı.
+* **Ezan & Vakit Alarmları:** Vaktinde veya vakitten önce hatırlatma bildirimleri, farklı makam seçenekleri (Sabâ, Rast, Hicaz, Segâh, Uşşak), uygulama içi tek dokunuşla veya ses tuşuyla kolay susturma.
+* **Sabit Bildirim Paneli & Ana Ekran Widget'ı:** Bildirim çekmecesinde ve ana ekranda anlık vakit takibi.
+* **Kelime Vurgulu Sesli Kur'an-ı Kerim:** Sure ve Cüz bazlı okuma, çoklu hafız seçeneği, kelime bazlı senkronize sesli takip, meal/okunuş yazı boyutu ayarları ve çevrimdışı (offline) ses indirme / SAF klasör geri yükleme desteği.
+* **Hassas Kıble Pusulası:** Manyetik sapma (declination) düzeltmeli canlı sensör pusulası ve şehir bazlı yedek hesaplama.
+* **Yakınımdaki Camiler & Rota Çizimi:** OpenStreetMap, Overpass ve OSRM altyapısıyla çevredeki camileri harita üzerinde görme, yaya/araç rotası çizme ve navigasyon başlatma.
+* **Dini Bilgiler & Araçlar:**
+  * Sesli **Esma-ül Hüsna** (99 İsim ve anlamları)
+  * **Zikirmatik** (Tur takibi, ses/titreşim geri bildirimi ve özel zikir ekleme)
+  * Kategorili **Dualar** rehberi ve paylaşım
+  * **Miladi – Hicri Takvim** dönüştürücü ve ay evresi görünümü
+  * **Dini Günler ve Geceler** takvimi
+  * Uygulama içi PDF okuyuculu **İslami Kütüphane**
+
+---
+
+## Teknoloji Yığını (Tech Stack)
+
+* **Dil & UI:** Kotlin, Jetpack Compose, Material 3
+* **Mimari:** MVVM + Clean Architecture (Repository & UseCase katmanları)
+* **Bağımlılık Enjeksiyonu:** Dagger Hilt
+* **Yerel Veri:** Room Database, Jetpack DataStore (Preferences), WorkManager
+* **Ağ:** Retrofit 2, OkHttp, Kotlinx Serialization
+* **Medya:** AndroidX Media3 (ExoPlayer & MediaSessionService)
+* **Harita & Konum:** OSMDroid (OpenStreetMap), Google Play Services Location
+
+---
+
+## Kurulum ve Derleme
+
+1. Depoyu klonlayın:
+   ```bash
+   git clone https://github.com/YamanHarami/EzanVakti.git
+   cd EzanVakti
+   ```
+2. Projeyi **Android Studio** (JDK 17 veya JDK 21 yapılandırmasıyla) ile açın.
+3. Komut satırından Debug APK derlemek ve birim testlerini çalıştırmak için:
+   ```bash
+   ./gradlew testDebugUnitTest assembleDebug
+   ```
+   *(Not: Telif hakları nedeniyle harici ezan MP3 ses dosyaları depoya dahil edilmemiştir; varsayılan olarak sistem alarm/bildirim sesi kullanılır. Özel ezan MP3 dosyaları yerel olarak `app/src/main/res/raw/` dizinine eklenebilir.)*
+
+---
+
+## Lisans ve Telif Bilgilendirmesi
+
+* Uygulamanın kaynak kodları [MIT Lisansı](LICENSE) altında lisanslanmıştır.
+* Uygulama içinde yer alan ezan ses kayıtları, Kur'an tilavetleri ve dış bağlantılar üzerinden erişilen PDF eserlerin telif ve kullanım hakları ilgili okuyuculara, müelliflere ve yayınevlerine aittir. Harita verileri © OpenStreetMap katkıda bulunanlarına aittir.
+
+**Geliştirici & Tasarım:** Celal Osmanbaş

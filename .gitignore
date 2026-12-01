@@ -1,0 +1,49 @@
+# Built application files
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Files for the ART/Dalvik VM
+*.class
+
+# Generated files
+bin/
+gen/
+out/
+release/
+
+# Gradle files
+.gradle/
+build/
+**/build/
+
+# Local configuration file (sdk path, etc)
+local.properties
+
+# Keystore & signing files (NEVER commit secrets)
+*.jks
+*.keystore
+keystore.properties
+
+# Bundled audio assets (excluded from public repository)
+app/src/main/res/raw/*.mp3
+
+# IntelliJ / Android Studio
+*.iml
+.idea/
+*.ipr
+*.iws
+
+# External native build folder generated in Android Studio
+.externalNativeBuild/
+.cxx/
+
+# Logs and temporary captures
+*.log
+captures/
+output-metadata.json
+
+# OS-specific files
+.DS_Store
+Thumbs.db
