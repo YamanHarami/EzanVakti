@@ -7,10 +7,13 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
+import okhttp3.Dns
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import java.net.Inet6Address
+import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 @Module
@@ -20,6 +23,17 @@ object NetworkModule {
     private val json = Json {
         ignoreUnknownKeys = true
         coerceInputValues = true
+    }
+
+    /**
+     * Prioritizes IPv4 (A) records ahead of IPv6 (AAAA) records while preserving IPv6 as fallback.
+     * Prevents OkHttp 4.x sequential connect timeouts when VPN/mesh interfaces (e.g. Tailscale
+     * fd7a:115c:a1e0::/48) cause Android DNS to return unreachable IPv6 addresses first on IPv4-only ISPs.
+     */
+    private val preferIpv4Dns: Dns = object : Dns {
+        override fun lookup(hostname: String): List<java.net.InetAddress> {
+            return Dns.SYSTEM.lookup(hostname).sortedBy { it is Inet6Address }
+        }
     }
 
     @Provides
@@ -33,9 +47,10 @@ object NetworkModule {
             }
         }
         return OkHttpClient.Builder()
-            .connectTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
-            .readTimeout(30, java.util.concurrent.TimeUnit.SECONDS)
-            .writeTimeout(20, java.util.concurrent.TimeUnit.SECONDS)
+            .dns(preferIpv4Dns)
+            .connectTimeout(8, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .writeTimeout(15, TimeUnit.SECONDS)
             .addInterceptor(logging)
             .build()
     }
@@ -73,9 +88,21 @@ object NetworkModule {
     @Singleton
     fun provideMapApiService(okHttpClient: OkHttpClient): com.ezanvakti.app.ui.map.MapApiService {
         val contentType = "application/json".toMediaTypeOrNull()!!
+        // Compliant User-Agent + dedicated timeouts sharing the main connection pool
+        val mapHttpClient = okHttpClient.newBuilder()
+            .connectTimeout(5, TimeUnit.SECONDS)
+            .readTimeout(15, TimeUnit.SECONDS)
+            .addInterceptor { chain ->
+                val req = chain.request().newBuilder()
+                    .header("User-Agent", com.ezanvakti.app.ui.map.MapApiService.OSM_USER_AGENT)
+                    .header("Accept", "application/json")
+                    .build()
+                chain.proceed(req)
+            }
+            .build()
         return Retrofit.Builder()
             .baseUrl("https://nominatim.openstreetmap.org/")
-            .client(okHttpClient)
+            .client(mapHttpClient)
             .addConverterFactory(json.asConverterFactory(contentType))
             .build()
             .create(com.ezanvakti.app.ui.map.MapApiService::class.java)

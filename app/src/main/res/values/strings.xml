@@ -210,4 +210,9 @@
     <string name="stop_alarm">ALARMI SUSTUR</string>
     <string name="stop_and_minimize">Sustur ve Arka Plana Al</string>
     <string name="search_this_area">Bu Alanda Cami Ara</string>
+    <string name="view_in_google_maps">Google Haritalar\'da Gör</string>
+    <string name="google_maps_mosque_query">cami mescit</string>
+    <string name="prayer_room_badge">Mescit</string>
+    <string name="unnamed_prayer_room">Mescit</string>
+    <string name="floor_level_format">Kat: %1$s</string>
 </resources>

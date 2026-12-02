@@ -123,4 +123,128 @@ class AppLogicVerificationTest {
         )
         assertFalse(invalidElement.hasValidCoordinates)
     }
+
+    @Test
+    fun `overpass bbox query uses fast quadtile format and deduplication strictly filters non-mosques`() {
+        val query = com.ezanvakti.app.ui.map.MapGeoUtils.buildOverpassMosqueQuery(
+            lat = 41.0082,
+            lon = 28.9784,
+            radiusMetres = 2000
+        )
+        assertTrue(query.startsWith("[out:json][timeout:12][bbox:"))
+        assertTrue(query.endsWith(");out center qt;"))
+        assertFalse(query.contains("around:"))
+
+        val unnamedNode = com.ezanvakti.app.ui.map.MapElement(
+            type = "node",
+            id = 1L,
+            lat = 41.0083,
+            lon = 28.9785,
+            tags = mapOf("amenity" to "mosque")
+        )
+        val namedSameMosqueWay = com.ezanvakti.app.ui.map.MapElement(
+            type = "way",
+            id = 2L,
+            center = com.ezanvakti.app.ui.map.Center(lat = 41.00835, lon = 28.97855),
+            tags = mapOf("amenity" to "place_of_worship", "religion" to "muslim", "name" to "Fatih Sultan Mehmet Han Camii")
+        )
+        val fartherMosque = com.ezanvakti.app.ui.map.MapElement(
+            type = "way",
+            id = 3L,
+            center = com.ezanvakti.app.ui.map.Center(lat = 41.0160, lon = 28.9639),
+            tags = mapOf("building" to "mosque", "name" to "Süleymaniye Camii")
+        )
+        val fakeShopCamci = com.ezanvakti.app.ui.map.MapElement(
+            type = "node",
+            id = 4L,
+            lat = 41.00825,
+            lon = 28.97845,
+            tags = mapOf("shop" to "glaziery", "name" to "Camcı")
+        )
+        val fakeStreetCami = com.ezanvakti.app.ui.map.MapElement(
+            type = "way",
+            id = 5L,
+            center = com.ezanvakti.app.ui.map.Center(lat = 41.00822, lon = 28.97842),
+            tags = mapOf("highway" to "residential", "name" to "Camii Çıkmazı")
+        )
+
+        val ranked = com.ezanvakti.app.ui.map.MapGeoUtils.deduplicateAndRankMosques(
+            rawElements = listOf(fakeShopCamci, fakeStreetCami, fartherMosque, unnamedNode, namedSameMosqueWay),
+            originLat = 41.0082,
+            originLon = 28.9784
+        )
+        assertEquals(2, ranked.size)
+        assertEquals("Fatih Sultan Mehmet Han Camii", ranked.first().displayName())
+        assertEquals("Süleymaniye Camii", ranked[1].displayName())
+        assertTrue((ranked[0].distanceMetres ?: 0.0) < (ranked[1].distanceMetres ?: 0.0))
+    }
+
+    @Test
+    fun `hedged request switches quickly when primary mirror is slow or fails`() = kotlinx.coroutines.runBlocking {
+        val startMs = System.currentTimeMillis()
+        val hedgedWinner = com.ezanvakti.app.ui.map.MapGeoUtils.executeHedged(
+            candidates = listOf("slow_mirror", "fast_mirror"),
+            staggerDelayMs = 80L,
+            perAttemptTimeoutMs = 2000L
+        ) { mirror ->
+            if (mirror == "slow_mirror") {
+                kotlinx.coroutines.delay(1500L)
+                "from_slow"
+            } else {
+                kotlinx.coroutines.delay(20L)
+                "from_fast"
+            }
+        }
+        val elapsedMs = System.currentTimeMillis() - startMs
+        assertTrue(hedgedWinner.isSuccess)
+        assertEquals("from_fast", hedgedWinner.getOrNull())
+        assertTrue("Expected fast hedged completion (< 600ms) but took ${elapsedMs}ms", elapsedMs < 600L)
+    }
+
+    @Test
+    fun `ipv4 priority ordering places IPv4 ahead of IPv6 for Tailscale compatibility`() {
+        val ipv6First = java.net.InetAddress.getByAddress(
+            "overpass-api.de",
+            byteArrayOf(0x20, 0x01, 0x04, 0x70, 0, 1, 6, 0x97.toByte(), 0, 0, 0, 0, 0, 0, 0, 1)
+        )
+        val ipv4Second = java.net.InetAddress.getByAddress(
+            "overpass-api.de",
+            byteArrayOf(65, 109, 112, 52)
+        )
+        val sorted = listOf(ipv6First, ipv4Second).sortedBy { it is java.net.Inet6Address }
+        assertTrue(sorted[0] is java.net.Inet4Address)
+        assertTrue(sorted[1] is java.net.Inet6Address)
+    }
+
+    @Test
+    fun `mescit and musalla tags with floor levels are detected and kept distinct across floors`() {
+        val query = com.ezanvakti.app.ui.map.MapGeoUtils.buildOverpassMosqueQuery(41.0082, 28.9784, 2000)
+        assertTrue(query.contains("nwr[\"place_of_worship\"=\"musalla\"];"))
+        assertTrue(query.contains("nwr[\"amenity\"=\"prayer_room\"][\"religion\"=\"muslim\"];"))
+
+        val mallMescitFloorMinus1 = com.ezanvakti.app.ui.map.MapElement(
+            type = "node",
+            id = 201L,
+            lat = 40.9685,
+            lon = 29.1050,
+            tags = mapOf("place_of_worship" to "musalla", "level" to "-1", "name" to "AVM Mescit")
+        )
+        val mallMescitFloor2 = com.ezanvakti.app.ui.map.MapElement(
+            type = "node",
+            id = 202L,
+            lat = 40.9685,
+            lon = 29.1050,
+            tags = mapOf("amenity" to "prayer_room", "religion" to "muslim", "level" to "2", "name" to "AVM Mescit")
+        )
+        assertTrue(mallMescitFloorMinus1.isValidMosqueTag())
+        assertTrue(mallMescitFloorMinus1.isPrayerRoom())
+        assertEquals("-1", mallMescitFloorMinus1.floorLevel())
+
+        val ranked = com.ezanvakti.app.ui.map.MapGeoUtils.deduplicateAndRankMosques(
+            rawElements = listOf(mallMescitFloorMinus1, mallMescitFloor2),
+            originLat = 40.9685,
+            originLon = 29.1050
+        )
+        assertEquals(2, ranked.size)
+    }
 }

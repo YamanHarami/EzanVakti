@@ -210,4 +210,9 @@
     <string name="stop_alarm">ALARM STUMMSCHALTEN</string>
     <string name="stop_and_minimize">Stummschalten &amp; Minimieren</string>
     <string name="search_this_area">In diesem Bereich suchen</string>
+    <string name="view_in_google_maps">In Google Maps ansehen</string>
+    <string name="google_maps_mosque_query">Moschee Gebetsraum</string>
+    <string name="prayer_room_badge">Gebetsraum</string>
+    <string name="unnamed_prayer_room">Gebetsraum</string>
+    <string name="floor_level_format">Etage: %1$s</string>
 </resources>

@@ -16,10 +16,11 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.DirectionsWalk
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.DirectionsCar
-import androidx.compose.material.icons.filled.DirectionsWalk
+import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
@@ -70,7 +71,7 @@ fun MapScreen(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
         if (grants.values.any { it }) {
-            viewModel.findMe()
+            viewModel.findMe(forceLocationRefresh = true)
         }
     }
 
@@ -82,18 +83,21 @@ fun MapScreen(
     }
 
     // OSM Configuration
-    Configuration.getInstance().userAgentValue = "EzanVakti-Android-App"
+    Configuration.getInstance().userAgentValue = MapApiService.OSM_USER_AGENT
 
     val mapView = remember {
+        val (initLat, initLon, initZoom) = viewModel.getInitialCameraState(autoFind)
         MapView(context).apply {
             setTileSource(TileSourceFactory.MAPNIK)
             setMultiTouchControls(true)
             @Suppress("DEPRECATION")
             setBuiltInZoomControls(false)
-            controller.setZoom(15.0)
-            controller.setCenter(GeoPoint(41.0082, 28.9784))
+            controller.setZoom(initZoom)
+            controller.setCenter(GeoPoint(initLat, initLon))
         }
     }
+
+    val mosqueMarkersById = remember { mutableMapOf<Long, Marker>() }
 
     // Cache Selection / User Marker Icon (High visibility Location Pin)
     val selectionIcon = remember {
@@ -131,13 +135,23 @@ fun MapScreen(
     val mosqueIcon = remember { createMosqueDrawable(context, 0xFF2E7D32.toInt()) }
     val selectedMosqueIcon = remember { createMosqueDrawable(context, 0xFF00C853.toInt()) }
 
-    // Request permission if needed and locate user on startup
+    // Scroll horizontal carousel to restored selected mosque immediately on screen open
     LaunchedEffect(Unit) {
+        if (autoFind && uiState.mosques.isNotEmpty() && uiState.selectedMosqueId != null) {
+            val idx = uiState.mosques.indexOfFirst { it.id == uiState.selectedMosqueId }
+            if (idx > 0) {
+                mosqueListState.scrollToItem(idx)
+            }
+        }
+    }
+
+    // Request permission if needed and run smart startup check (skips network/GPS if cache is fresh)
+    LaunchedEffect(autoFind) {
         viewModel.setMosqueSearchEnabled(autoFind)
         val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
         val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
         if (hasFine || hasCoarse) {
-            viewModel.findMe()
+            viewModel.onScreenStarted(autoFind)
         } else {
             permissionLauncher.launch(
                 arrayOf(
@@ -148,11 +162,9 @@ fun MapScreen(
         }
     }
 
-    // Center on user location when first obtained
-    var hasCenteredOnUser by remember { mutableStateOf(false) }
-    LaunchedEffect(uiState.userLat, uiState.userLon) {
-        if (uiState.userLat != null && uiState.userLon != null && !hasCenteredOnUser) {
-            hasCenteredOnUser = true
+    // Center camera when ViewModel explicitly requests a move (cold start, >250m travel, or MyLocation FAB)
+    LaunchedEffect(uiState.cameraMoveVersion) {
+        if (uiState.cameraMoveVersion > 0 && uiState.userLat != null && uiState.userLon != null) {
             mapView.controller.animateTo(GeoPoint(uiState.userLat!!, uiState.userLon!!))
             mapView.controller.setZoom(if (autoFind) 15.5 else 17.0)
         }
@@ -170,9 +182,9 @@ fun MapScreen(
         }
     }
 
-    // Automatically frame the entire route when a new route is calculated
+    // Automatically frame the entire route when a new route is calculated during this session
     LaunchedEffect(uiState.routeVersion) {
-        if (uiState.routePoints.size >= 2) {
+        if (uiState.routeVersion > 0 && uiState.routePoints.size >= 2) {
             mapView.post {
                 try {
                     val bbox = BoundingBox.fromGeoPoints(uiState.routePoints)
@@ -184,10 +196,9 @@ fun MapScreen(
         }
     }
 
-    // Rebuild map overlays ONLY when relevant map data changes (prevents closing InfoWindows on unrelated state changes)
+    // Rebuild overlays only when geometry/mosque list changes (not on marker selection toggle)
     LaunchedEffect(
         uiState.mosques,
-        uiState.selectedMosqueId,
         uiState.routePoints,
         uiState.userLat,
         uiState.userLon,
@@ -197,6 +208,7 @@ fun MapScreen(
     ) {
         InfoWindow.closeAllInfoWindowsOn(mapView)
         mapView.overlays.clear()
+        mosqueMarkersById.clear()
 
         // 1. Background Tap Receiver
         val eventsOverlay = MapEventsOverlay(object : MapEventsReceiver {
@@ -210,7 +222,6 @@ fun MapScreen(
 
             override fun longPressHelper(p: GeoPoint?): Boolean {
                 if (autoFind && p != null) {
-                    // Allow long-press in mosque discovery mode to search around a specific point
                     viewModel.onLocationSelected(p.latitude, p.longitude, triggerMosqueSearch = true)
                     return true
                 }
@@ -256,18 +267,28 @@ fun MapScreen(
 
         // 4. Mosque Markers (in discovery mode)
         if (autoFind) {
+            val activeSelectedId = uiState.selectedMosqueId
             uiState.mosques.forEachIndexed { index, mosque ->
-                val isSelected = mosque.id == uiState.selectedMosqueId
-                val mosqueName = mosque.displayName() ?: context.getString(R.string.unnamed_mosque)
+                val isSelected = mosque.id == activeSelectedId
+                val fallbackName = if (mosque.isPrayerRoom()) {
+                    context.getString(R.string.unnamed_prayer_room)
+                } else {
+                    context.getString(R.string.unnamed_mosque)
+                }
+                val mosqueName = mosque.displayName() ?: fallbackName
+                val markerDetails = buildList {
+                    mosque.formatDistance().takeIf { it.isNotBlank() }?.let { add(it) }
+                    if (mosque.isPrayerRoom()) add(context.getString(R.string.prayer_room_badge))
+                    mosque.floorLevel()?.let { add(context.getString(R.string.floor_level_format, it)) }
+                }.joinToString(" • ")
+
                 val marker = Marker(mapView).apply {
                     position = GeoPoint(mosque.latitude, mosque.longitude)
                     icon = if (isSelected) selectedMosqueIcon else mosqueIcon
                     setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
                     title = mosqueName
-                    subDescription = mosque.formatDistance()
-                    setOnMarkerClickListener { clickedMarker, _ ->
-                        InfoWindow.closeAllInfoWindowsOn(mapView)
-                        clickedMarker.showInfoWindow()
+                    subDescription = markerDetails
+                    setOnMarkerClickListener { _, _ ->
                         viewModel.selectMosque(mosque.id)
                         coroutineScope.launch {
                             mosqueListState.animateScrollToItem(index)
@@ -275,6 +296,7 @@ fun MapScreen(
                         true
                     }
                 }
+                mosqueMarkersById[mosque.id] = marker
                 mapView.overlays.add(marker)
                 if (isSelected) {
                     marker.showInfoWindow()
@@ -285,7 +307,23 @@ fun MapScreen(
         mapView.invalidate()
     }
 
-    // Lifecycle management for MapView
+    // Lightweight O(N) icon & InfoWindow swap when user selects another mosque (zero overlay rebuild)
+    LaunchedEffect(uiState.selectedMosqueId) {
+        if (autoFind && mosqueMarkersById.isNotEmpty()) {
+            InfoWindow.closeAllInfoWindowsOn(mapView)
+            val targetId = uiState.selectedMosqueId
+            mosqueMarkersById.forEach { (id, marker) ->
+                val isSelected = id == targetId
+                marker.icon = if (isSelected) selectedMosqueIcon else mosqueIcon
+                if (isSelected) {
+                    marker.showInfoWindow()
+                }
+            }
+            mapView.invalidate()
+        }
+    }
+
+    // Lifecycle management & viewport persistence for MapView
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -296,6 +334,11 @@ fun MapScreen(
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose {
+            if (autoFind) {
+                val center = mapView.mapCenter
+                viewModel.saveMapViewport(center.latitude, center.longitude, mapView.zoomLevelDouble)
+            }
+            mapView.onPause()
             lifecycleOwner.lifecycle.removeObserver(observer)
         }
     }
@@ -309,7 +352,7 @@ fun MapScreen(
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
-                            Icon(Icons.Default.ArrowBack, contentDescription = stringResource(R.string.back))
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.back))
                         }
                     },
                     colors = TopAppBarDefaults.topAppBarColors(
@@ -351,7 +394,7 @@ fun MapScreen(
                         val modeColor = Color(0xFF4CAF50)
                         IconButton(onClick = { viewModel.setTravelMode("walking") }) {
                             Icon(
-                                Icons.Default.DirectionsWalk,
+                                Icons.AutoMirrored.Filled.DirectionsWalk,
                                 contentDescription = stringResource(R.string.walking),
                                 tint = if (uiState.travelMode == "walking") modeColor else Color.Gray
                             )
@@ -384,6 +427,52 @@ fun MapScreen(
                         Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.search_this_area), style = MaterialTheme.typography.labelMedium)
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    FilledTonalButton(
+                        onClick = {
+                            val center = mapView.mapCenter
+                            val searchQuery = context.getString(R.string.google_maps_mosque_query)
+                            val encodedQuery = android.net.Uri.encode(searchQuery)
+                            val geoUri = android.net.Uri.parse(
+                                String.format(
+                                    java.util.Locale.US,
+                                    "geo:%.6f,%.6f?z=16&q=%s",
+                                    center.latitude,
+                                    center.longitude,
+                                    encodedQuery
+                                )
+                            )
+                            val mapsIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, geoUri).apply {
+                                setPackage("com.google.android.apps.maps")
+                            }
+                            try {
+                                context.startActivity(mapsIntent)
+                            } catch (_: Exception) {
+                                val webUri = android.net.Uri.parse(
+                                    String.format(
+                                        java.util.Locale.US,
+                                        "https://www.google.com/maps/search/%s/@%.6f,%.6f,16z",
+                                        encodedQuery,
+                                        center.latitude,
+                                        center.longitude
+                                    )
+                                )
+                                context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, webUri))
+                            }
+                        },
+                        colors = ButtonDefaults.filledTonalButtonColors(
+                            containerColor = Color.Black.copy(alpha = 0.78f),
+                            contentColor = Color(0xFF8AB4F8)
+                        ),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 5.dp),
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Icon(Icons.Default.Map, contentDescription = null, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.view_in_google_maps), style = MaterialTheme.typography.labelMedium)
                     }
                 }
             }
@@ -491,8 +580,7 @@ fun MapScreen(
                     val hasFine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
                     val hasCoarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
                     if (hasFine || hasCoarse) {
-                        hasCenteredOnUser = false
-                        viewModel.findMe()
+                        viewModel.findMe(forceLocationRefresh = true)
                     } else {
                         permissionLauncher.launch(
                             arrayOf(
@@ -576,8 +664,19 @@ fun MosqueInfoCard(
         elevation = CardDefaults.cardElevation(8.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
+            val fallbackTitle = if (mosque.isPrayerRoom()) {
+                stringResource(R.string.unnamed_prayer_room)
+            } else {
+                stringResource(R.string.unnamed_mosque)
+            }
+            val subtitleText = buildList {
+                add(stringResource(R.string.distance_format_label, mosque.formatDistance()))
+                if (mosque.isPrayerRoom()) add(stringResource(R.string.prayer_room_badge))
+                mosque.floorLevel()?.let { add(stringResource(R.string.floor_level_format, it)) }
+            }.joinToString(" • ")
+
             Text(
-                text = mosque.displayName() ?: stringResource(R.string.unnamed_mosque),
+                text = mosque.displayName() ?: fallbackTitle,
                 style = MaterialTheme.typography.titleSmall,
                 color = if (isSelected) Color(0xFF4CFFD6) else Color.White,
                 fontWeight = FontWeight.Bold,
@@ -585,9 +684,11 @@ fun MosqueInfoCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                text = stringResource(R.string.distance_format_label, mosque.formatDistance()),
+                text = subtitleText,
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.LightGray
+                color = Color.LightGray,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
             Spacer(modifier = Modifier.weight(1f))
             Row(
