@@ -82,13 +82,35 @@ class QiblaViewModel @Inject constructor(
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(
                 preferencesManager.selectedProvinceName,
-                preferencesManager.selectedCityName
-            ) { province, district ->
-                province?.takeIf { it.isNotBlank() } ?: district ?: "İstanbul"
-            }.collect { cityName ->
-                _uiState.update { it.copy(currentCity = cityName) }
+                preferencesManager.selectedCityName,
+                preferencesManager.selectedDistrictCoordinates
+            ) { province, district, districtCoords ->
+                val displayLabel = when {
+                    !province.isNullOrBlank() && !district.isNullOrBlank() && !province.equals(district, ignoreCase = true) ->
+                        "$province / $district"
+                    !district.isNullOrBlank() -> district
+                    !province.isNullOrBlank() -> province
+                    else -> "İstanbul"
+                }
+                displayLabel to districtCoords
+            }.collect { (cityLabel, districtCoords) ->
+                _uiState.update { it.copy(currentCity = cityLabel) }
                 if (!_uiState.value.isLocationBased) {
-                    calculateQiblaFromCity(cityName)
+                    if (districtCoords != null) {
+                        val (lat, lon) = districtCoords
+                        val qiblaAngle = calculateQiblaDirection(lat, lon)
+                        declination = GeomagneticField(lat.toFloat(), lon.toFloat(), 0f, System.currentTimeMillis()).declination
+                        _uiState.update {
+                            it.copy(
+                                qiblaDegree = qiblaAngle.toFloat(),
+                                latitude = lat,
+                                longitude = lon,
+                                isLocationBased = false
+                            )
+                        }
+                    } else {
+                        calculateQiblaFromCity(cityLabel)
+                    }
                 }
             }
         }
@@ -149,6 +171,7 @@ class QiblaViewModel @Inject constructor(
             else -> Pair(41.0082, 28.9784) // Default to Istanbul
         }
         val qiblaAngle = calculateQiblaDirection(coords.first, coords.second)
+        declination = GeomagneticField(coords.first.toFloat(), coords.second.toFloat(), 0f, System.currentTimeMillis()).declination
         _uiState.update { it.copy(
             qiblaDegree = qiblaAngle.toFloat(), 
             latitude = coords.first,

@@ -247,4 +247,37 @@ class AppLogicVerificationTest {
         )
         assertEquals(2, ranked.size)
     }
+
+    @Test
+    fun `imsakiyem date parser and populated json helpers handle UTC and Istanbul midnight cleanly`() {
+        assertEquals(
+            "2026-01-01",
+            com.ezanvakti.app.data.remote.ImsakiyemJsonHelper.parseIsoToLocalDateString("2026-01-01T00:00:00.000Z")
+        )
+        assertEquals(
+            "2026-01-01",
+            com.ezanvakti.app.data.remote.ImsakiyemJsonHelper.parseIsoToLocalDateString("2025-12-31T21:00:00.000Z")
+        )
+
+        val populatedJson = kotlinx.serialization.json.Json.parseToJsonElement(
+            """{"_id":"9541","name":"İSTANBUL","gmt_offset":"+03:00","coordinates":{"latitude":41.0082,"longitude":28.9784}}"""
+        )
+        assertEquals("9541", com.ezanvakti.app.data.remote.ImsakiyemJsonHelper.extractId(populatedJson))
+        val coords = com.ezanvakti.app.data.remote.ImsakiyemJsonHelper.extractDistrictCoordinates(populatedJson)
+        assertNotNull(coords)
+        assertEquals(41.0082, coords!!.first, 0.0001)
+        assertEquals(28.9784, coords.second, 0.0001)
+        assertEquals("+03:00", coords.third)
+    }
+
+    @Test
+    fun `upcoming Ramadan range resolves accurately across years`() {
+        val beforeRamadan2026 = com.ezanvakti.app.ui.ImsakiyeViewModel.resolveUpcomingRamadanRange(LocalDate.of(2026, 2, 1))
+        assertEquals(LocalDate.of(2026, 2, 19), beforeRamadan2026?.first)
+        assertEquals(LocalDate.of(2026, 3, 19), beforeRamadan2026?.second)
+
+        val afterRamadan2026 = com.ezanvakti.app.ui.ImsakiyeViewModel.resolveUpcomingRamadanRange(LocalDate.of(2026, 12, 2))
+        assertEquals(LocalDate.of(2027, 2, 8), afterRamadan2026?.first)
+        assertEquals(LocalDate.of(2027, 3, 8), afterRamadan2026?.second)
+    }
 }

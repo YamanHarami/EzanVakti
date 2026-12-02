@@ -1,6 +1,7 @@
 package com.ezanvakti.app.di
 
 import com.ezanvakti.app.data.remote.ApiService
+import com.ezanvakti.app.data.remote.ImsakiyemApiService
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import dagger.Module
 import dagger.Provides
@@ -70,6 +71,18 @@ object NetworkModule {
     @Singleton
     fun provideApiService(retrofit: Retrofit): ApiService {
         return retrofit.create(ApiService::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideImsakiyemApiService(okHttpClient: OkHttpClient): ImsakiyemApiService {
+        val contentType = "application/json".toMediaTypeOrNull()!!
+        return Retrofit.Builder()
+            .baseUrl("https://ezanvakti.imsakiyem.com/")
+            .client(okHttpClient)
+            .addConverterFactory(json.asConverterFactory(contentType))
+            .build()
+            .create(ImsakiyemApiService::class.java)
     }
 
     @Provides

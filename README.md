@@ -6,12 +6,12 @@ Modern, reklamsız ve çevrimdışı çalışma destekli **Namaz Vakitleri, Sesl
 
 ## Öne Çıkan Özellikler
 
-* **Diyanet Uyumlu Namaz Vakitleri & İmsakiye:** Otomatik GPS konum takibi, haritadan konum seçimi veya ülke/şehir/ilçe listesinden seçim ile aylık namaz vakitleri ve geri sayım sayacı.
+* **Çift Sunuculu Diyanet Uyumlu Namaz Vakitleri & Yıllık İmsakiye:** Otomatik GPS konum takibi, tek adımda hızlı şehir/ilçe arama, haritadan konum seçimi veya hiyerarşik liste seçimi ile **1 yıllık çevrimdışı (offline)** namaz vakitleri, ay seçicili İmsakiye, özel **Ramazan İmsakiyesi** sekmesi ve geri sayım sayacı.
 * **Ezan & Vakit Alarmları:** Vaktinde veya vakitten önce hatırlatma bildirimleri, farklı makam seçenekleri (Sabâ, Rast, Hicaz, Segâh, Uşşak), uygulama içi tek dokunuşla veya ses tuşuyla kolay susturma.
 * **Sabit Bildirim Paneli & Ana Ekran Widget'ı:** Bildirim çekmecesinde ve ana ekranda anlık vakit takibi.
 * **Kelime Vurgulu Sesli Kur'an-ı Kerim:** Sure ve Cüz bazlı okuma, çoklu hafız seçeneği, kelime bazlı senkronize sesli takip, meal/okunuş yazı boyutu ayarları ve çevrimdışı (offline) ses indirme / SAF klasör geri yükleme desteği.
-* **Hassas Kıble Pusulası:** Manyetik sapma (declination) düzeltmeli canlı sensör pusulası ve şehir bazlı yedek hesaplama.
-* **Yakınımdaki Camiler & Rota Çizimi:** OpenStreetMap, Overpass ve OSRM altyapısıyla çevredeki camileri harita üzerinde görme, yaya/araç rotası çizme ve navigasyon başlatma.
+* **Hassas Kıble Pusulası:** Manyetik sapma (declination) düzeltmeli canlı sensör pusulası ve GPS kapalıyken seçili ilçenin gerçek koordinatlarıyla yedek hesaplama.
+* **Yakınımdaki Camiler, Mescitler & Rota Çizimi:** Önbellekli OpenStreetMap, çoklu Overpass ve OSRM altyapısıyla çevredeki cami ve mescitleri (kat bilgisi dahil) harita üzerinde görme, yaya/araç rotası çizme ve tek tuşla Google Haritalar kısayolu.
 * **Dini Bilgiler & Araçlar:**
   * Sesli **Esma-ül Hüsna** (99 İsim ve anlamları)
   * **Zikirmatik** (Tur takibi, ses/titreşim geri bildirimi ve özel zikir ekleme)

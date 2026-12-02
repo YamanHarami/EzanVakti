@@ -10,6 +10,7 @@ import com.ezanvakti.app.domain.repository.PrayerRepository
 import com.ezanvakti.app.data.remote.CityDto
 import com.ezanvakti.app.data.remote.CountryDto
 import com.ezanvakti.app.data.remote.DistrictDto
+import com.ezanvakti.app.data.remote.LocationSearchResult
 import com.ezanvakti.app.util.*
 import com.ezanvakti.app.domain.usecase.*
 import com.ezanvakti.app.ui.util.UiEvent
@@ -52,7 +53,10 @@ data class MainUiState(
     val quranFontSizeTranscription: Int = 14,
     val downloadedVerseCount: Int = 0,
     val downloadedSuraTimingCount: Int = 0,
-    val appLanguage: String = AppConstants.Language.SYSTEM
+    val appLanguage: String = AppConstants.Language.SYSTEM,
+    val quickSearchQuery: String = "",
+    val quickSearchResults: List<LocationSearchResult> = emptyList(),
+    val isSearchingQuickLocations: Boolean = false
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -89,6 +93,7 @@ class MainViewModel @Inject constructor(
 
     private var previewPlayer: android.media.MediaPlayer? = null
     private var previewJob: kotlinx.coroutines.Job? = null
+    private var quickSearchJob: kotlinx.coroutines.Job? = null
 
     init {
         NotificationHelper(preferencesManager.getContext()).createNotificationChannel()
@@ -216,6 +221,55 @@ class MainViewModel @Inject constructor(
         }
     }
 
+    fun onQuickSearchQueryChanged(query: String) {
+        _uiState.update {
+            it.copy(
+                quickSearchQuery = query,
+                isSearchingQuickLocations = query.trim().length >= 2,
+                quickSearchResults = if (query.trim().length < 2) emptyList() else it.quickSearchResults
+            )
+        }
+        quickSearchJob?.cancel()
+        val trimmed = query.trim()
+        if (trimmed.length < 2) return
+
+        quickSearchJob = viewModelScope.launch {
+            delay(350)
+            val results = repository.searchLocationsQuick(trimmed)
+            _uiState.update {
+                it.copy(
+                    quickSearchResults = results,
+                    isSearchingQuickLocations = false
+                )
+            }
+        }
+    }
+
+    fun onQuickLocationSelected(result: LocationSearchResult) {
+        quickSearchJob?.cancel()
+        viewModelScope.launch {
+            preferencesManager.updateNotification(AppConstants.PrefKeys.AUTO_LOCATION, false)
+            _uiState.update {
+                it.copy(
+                    quickSearchQuery = "",
+                    quickSearchResults = emptyList(),
+                    isSearchingQuickLocations = false,
+                    selectedCountryName = result.countryName.takeIf { c -> c.isNotBlank() } ?: it.selectedCountryName,
+                    tempSelectedCityName = result.provinceName
+                )
+            }
+            preferencesManager.updateCity(
+                id = result.districtId,
+                districtName = result.districtName,
+                provinceName = result.provinceName,
+                latitude = result.latitude,
+                longitude = result.longitude,
+                gmtOffset = result.gmtOffset
+            )
+            hapticHelper.trigger()
+        }
+    }
+
     private fun observePreferences() {
         viewModelScope.launch {
             preferencesManager.notificationSettings.collect { settings ->
@@ -267,6 +321,9 @@ class MainViewModel @Inject constructor(
         }
         viewModelScope.launch {
             preferencesManager.quranFontSizeTranscription.collect { size -> _uiState.update { it.copy(quranFontSizeTranscription = size) } }
+        }
+        viewModelScope.launch {
+            preferencesManager.selectedDistrictCoordinates.collect { /* keeps cachedDistrictCoords warm */ }
         }
         viewModelScope.launch {
             combine(
@@ -326,7 +383,13 @@ class MainViewModel @Inject constructor(
             if (matched != null) {
                 // Update UI state so dropdowns reflect the map selection
                 _uiState.update { it.copy(tempSelectedCityName = city ?: matched.name) }
-                preferencesManager.updateCity(matched.id, district ?: matched.name, city ?: matched.name)
+                preferencesManager.updateCity(
+                    id = matched.id,
+                    districtName = district ?: matched.name,
+                    provinceName = city ?: matched.name,
+                    latitude = lat,
+                    longitude = lon
+                )
                 _uiEvent.emit(UiEvent.ShowSnackbar("Haritadan Konum Seçildi: ${district ?: matched.name}"))
             } else {
                 _uiEvent.emit(UiEvent.ShowSnackbar("Konum bulundu (${district ?: city}), ancak tam vakit eşleşmesi yapılamadı. Lütfen listeden manuel seçin."))

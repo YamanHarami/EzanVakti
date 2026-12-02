@@ -215,4 +215,9 @@
     <string name="prayer_room_badge">Mescit</string>
     <string name="unnamed_prayer_room">Mescit</string>
     <string name="floor_level_format">Kat: %1$s</string>
+    <string name="quick_location_search_label">Hızlı Şehir / İlçe Ara</string>
+    <string name="quick_location_search_placeholder">Örn: Kadıköy, Polatlı, Berlin...</string>
+    <string name="quick_location_no_results">Eşleşen ilçe bulunamadı</string>
+    <string name="imsakiye_ramadan_tab">🌙 Ramazan</string>
+    <string name="imsakiye_ramadan_empty">Yaklaşan Ramazan vakitleri henüz Diyanet tarafından yayınlanmadı.</string>
 </resources>

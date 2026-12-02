@@ -20,6 +20,9 @@ class PreferencesManager @Inject constructor(
     private val CITY_ID = stringPreferencesKey(AppConstants.PrefKeys.CITY_ID)
     private val CITY_NAME = stringPreferencesKey(AppConstants.PrefKeys.CITY_NAME)
     private val PROVINCE_NAME = stringPreferencesKey(AppConstants.PrefKeys.PROVINCE_NAME)
+    private val DISTRICT_LAT = androidx.datastore.preferences.core.doublePreferencesKey(AppConstants.PrefKeys.DISTRICT_LAT)
+    private val DISTRICT_LON = androidx.datastore.preferences.core.doublePreferencesKey(AppConstants.PrefKeys.DISTRICT_LON)
+    private val DISTRICT_GMT_OFFSET = stringPreferencesKey(AppConstants.PrefKeys.DISTRICT_GMT_OFFSET)
     private val THEME_MODE = stringPreferencesKey(AppConstants.PrefKeys.THEME_MODE)
     private val SELECTED_RECITER = stringPreferencesKey(AppConstants.PrefKeys.SELECTED_RECITER)
     private val REMINDER_MINUTES = androidx.datastore.preferences.core.intPreferencesKey(AppConstants.PrefKeys.REMINDER_MINUTES)
@@ -52,9 +55,22 @@ class PreferencesManager @Inject constructor(
     private val AUTO_LOCATION = booleanPreferencesKey("auto_location")
     private val AUTO_LOCATION_PAUSED = booleanPreferencesKey("auto_location_paused")
 
+    @Volatile
+    private var cachedDistrictCoords: Pair<Double, Double>? = null
+
     val selectedCityId: Flow<String?> = context.dataStore.data.map { it[CITY_ID] }
     val selectedCityName: Flow<String?> = context.dataStore.data.map { it[CITY_NAME] }
     val selectedProvinceName: Flow<String?> = context.dataStore.data.map { it[PROVINCE_NAME] }
+    val selectedDistrictCoordinates: Flow<Pair<Double, Double>?> = context.dataStore.data.map { prefs ->
+        val lat = prefs[DISTRICT_LAT]
+        val lon = prefs[DISTRICT_LON]
+        val pair = if (lat != null && lon != null && !(lat == 0.0 && lon == 0.0)) lat to lon else null
+        cachedDistrictCoords = pair
+        pair
+    }
+    val selectedDistrictGmtOffset: Flow<String?> = context.dataStore.data.map { it[DISTRICT_GMT_OFFSET] }
+
+    fun getCachedDistrictCoordinates(): Pair<Double, Double>? = cachedDistrictCoords
 
     val themeMode: Flow<String> = context.dataStore.data.map { preferences ->
         preferences[THEME_MODE] ?: AppConstants.Theme.SYSTEM
@@ -105,12 +121,45 @@ class PreferencesManager @Inject constructor(
         )
     }
 
-    suspend fun updateCity(id: String, districtName: String, provinceName: String) {
+    suspend fun updateCity(
+        id: String,
+        districtName: String,
+        provinceName: String,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        gmtOffset: String? = null
+    ) {
         context.dataStore.edit { preferences ->
+            val previousId = preferences[CITY_ID]
             preferences[CITY_ID] = id
             preferences[CITY_NAME] = districtName
             preferences[PROVINCE_NAME] = provinceName
             preferences[AUTO_LOCATION_PAUSED] = false
+            if (latitude != null && longitude != null && !(latitude == 0.0 && longitude == 0.0)) {
+                preferences[DISTRICT_LAT] = latitude
+                preferences[DISTRICT_LON] = longitude
+                cachedDistrictCoords = latitude to longitude
+                if (!gmtOffset.isNullOrBlank()) {
+                    preferences[DISTRICT_GMT_OFFSET] = gmtOffset
+                }
+            } else if (previousId != id) {
+                preferences.remove(DISTRICT_LAT)
+                preferences.remove(DISTRICT_LON)
+                preferences.remove(DISTRICT_GMT_OFFSET)
+                cachedDistrictCoords = null
+            }
+        }
+    }
+
+    suspend fun updateDistrictCoordinates(lat: Double, lon: Double, gmtOffset: String? = null) {
+        if (lat == 0.0 && lon == 0.0) return
+        cachedDistrictCoords = lat to lon
+        context.dataStore.edit { preferences ->
+            preferences[DISTRICT_LAT] = lat
+            preferences[DISTRICT_LON] = lon
+            if (!gmtOffset.isNullOrBlank()) {
+                preferences[DISTRICT_GMT_OFFSET] = gmtOffset
+            }
         }
     }
 

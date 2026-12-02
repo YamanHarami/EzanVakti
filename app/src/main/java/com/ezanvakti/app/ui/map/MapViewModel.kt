@@ -10,6 +10,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ezanvakti.app.util.LocationMatchHelper
+import com.ezanvakti.app.util.PreferencesManager
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -218,6 +219,7 @@ class MapViewModel @Inject constructor(
     private val apiService: MapApiService,
     private val locationMatchHelper: LocationMatchHelper,
     private val mosqueCacheManager: MosqueCacheManager,
+    private val preferencesManager: PreferencesManager,
     savedStateHandle: SavedStateHandle,
     @ApplicationContext private val context: Context
 ) : ViewModel() {
@@ -283,6 +285,7 @@ class MapViewModel @Inject constructor(
             }
         }
         val lastLoc = mosqueCacheManager.getLastKnownLocation()
+            ?: preferencesManager.getCachedDistrictCoordinates()
         if (lastLoc != null) {
             return Triple(lastLoc.first, lastLoc.second, if (autoFind) 15.5 else 15.0)
         }

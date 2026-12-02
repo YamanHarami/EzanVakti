@@ -215,4 +215,9 @@
     <string name="prayer_room_badge">Gebetsraum</string>
     <string name="unnamed_prayer_room">Gebetsraum</string>
     <string name="floor_level_format">Etage: %1$s</string>
+    <string name="quick_location_search_label">Schnellsuche Stadt / Bezirk</string>
+    <string name="quick_location_search_placeholder">z.B. Kadıköy, Polatlı, Berlin...</string>
+    <string name="quick_location_no_results">Kein passender Ort gefunden</string>
+    <string name="imsakiye_ramadan_tab">🌙 Ramadan</string>
+    <string name="imsakiye_ramadan_empty">Die kommenden Ramadan-Gebetszeiten wurden noch nicht veröffentlicht.</string>
 </resources>
