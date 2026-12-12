@@ -22,6 +22,30 @@ Modern, reklamsız ve çevrimdışı çalışma destekli **Namaz Vakitleri, Sesl
 
 ---
 
+## Ekran Görüntüleri
+
+| Namaz Vakitleri | Kur'an-ı Kerim | Kelime Vurgulu Okuma |
+| :---: | :---: | :---: |
+| <img src="screenshots/01_namaz_vakitleri.jpg" width="240" alt="Namaz Vakitleri" /> | <img src="screenshots/02_kuran_listesi.jpg" width="240" alt="Kur'an-ı Kerim" /> | <img src="screenshots/03_kuran_okuma.jpg" width="240" alt="Kelime Vurgulu Okuma" /> |
+
+| Kıble Pusulası | Yıllık & Ramazan İmsakiyesi | Yakındaki Camiler & Rota |
+| :---: | :---: | :---: |
+| <img src="screenshots/04_kible_pusulasi.png" width="240" alt="Kıble Pusulası" /> | <img src="screenshots/05_imsakiye.jpg" width="240" alt="İmsakiye" /> | <img src="screenshots/06_yakindaki_camiler.jpg" width="240" alt="Yakındaki Camiler" /> |
+
+| Dini Bilgiler (1) | Dini Bilgiler (2) | Dini Günler ve Geceler |
+| :---: | :---: | :---: |
+| <img src="screenshots/07_dini_bilgiler_1.png" width="240" alt="Dini Bilgiler 1" /> | <img src="screenshots/08_dini_bilgiler_2.png" width="240" alt="Dini Bilgiler 2" /> | <img src="screenshots/09_dini_gunler.jpg" width="240" alt="Dini Günler" /> |
+
+| Sesli Esma-ül Hüsna | Miladi – Hicri Takvim | İslami Kütüphane |
+| :---: | :---: | :---: |
+| <img src="screenshots/10_esmaul_husna.jpg" width="240" alt="Esma-ül Hüsna" /> | <img src="screenshots/11_hicri_takvim.jpg" width="240" alt="Hicri Takvim" /> | <img src="screenshots/12_kutuphane.jpg" width="240" alt="Kütüphane" /> |
+
+| Dualar Rehberi | Zikirmatik | Ayarlar & Sistem İzinleri |
+| :---: | :---: | :---: |
+| <img src="screenshots/13_dualar.jpg" width="240" alt="Dualar" /> | <img src="screenshots/14_zikirmatik.jpg" width="240" alt="Zikirmatik" /> | <img src="screenshots/15_ayarlar_izinler.jpg" width="240" alt="Ayarlar" /> |
+
+---
+
 ## Teknoloji Yığını (Tech Stack)
 
 * **Dil & UI:** Kotlin, Jetpack Compose, Material 3
